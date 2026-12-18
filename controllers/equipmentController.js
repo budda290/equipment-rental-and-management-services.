@@ -14,7 +14,26 @@ exports.getAllEquipment = catchAsync(async (req, res) => {
     .paginate();
 
   const equipment = await features.query.populate('manager', 'name email');
-  const total = await Equipment.countDocuments({ active: true });
+
+  const filter = { active: true };
+  const queryObj = { ...req.query };
+  ['page', 'sort', 'limit', 'fields'].forEach((field) => delete queryObj[field]);
+
+  const buildMongoFilter = (value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.keys(value).reduce((result, key) => {
+      const mongoKey = ['gte', 'gt', 'lte', 'lt', 'ne', 'in', 'nin'].includes(key)
+        ? `$${key}`
+        : key;
+      result[mongoKey] = buildMongoFilter(value[key]);
+      return result;
+    }, {});
+  };
+
+  const total = await Equipment.countDocuments({
+    ...filter,
+    ...buildMongoFilter(queryObj)
+  });
 
   res.status(200).json({
     status: 'success',
@@ -66,10 +85,27 @@ exports.updateEquipment = catchAsync(async (req, res, next) => {
     return next(new AppError('You can only update equipment you manage', 403));
   }
 
-  const forbidden = ['manager', 'active'];
-  forbidden.forEach((field) => delete req.body[field]);
+  const allowed = [
+    'name',
+    'description',
+    'category',
+    'specifications',
+    'images',
+    'dailyRate',
+    'deposit',
+    'quantity',
+    'availabilityStatus'
+  ];
+  const updates = {};
+  allowed.forEach((field) => {
+    if (req.body[field] !== undefined) updates[field] = req.body[field];
+  });
 
-  Object.assign(equipment, req.body);
+  if (Object.keys(updates).length === 0) {
+    return next(new AppError('No valid equipment fields were provided', 400));
+  }
+
+  Object.assign(equipment, updates);
   await equipment.save();
 
   res.status(200).json({

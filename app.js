@@ -2,6 +2,7 @@ const express = require('express');
 const morgan = require('morgan');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 
 const AppError = require('./utils/AppError');
@@ -12,6 +13,20 @@ const app = express();
 
 app.use(helmet());
 
+const allowedOrigins = (process.env.CLIENT_URL || process.env.CORS_ORIGINS || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new AppError('Origin is not allowed by CORS', 403));
+  },
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
@@ -20,36 +35,25 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 app.use((req, res, next) => {
-  const sanitize = (value) => {
-    if (typeof value === 'string') {
-      return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#x27;');
-    }
-    if (Array.isArray(value)) return value.map(sanitize);
-    if (!value || typeof value !== 'object') return value;
-
-    return Object.keys(value).reduce((safe, key) => {
-      const safeKey = key.replace(/^[$]/, '').replaceAll('.', '_');
-      safe[safeKey] = sanitize(value[key]);
-      return safe;
-    }, {});
+  const containsUnsafeMongoKey = (value) => {
+    if (!value || typeof value !== 'object') return false;
+    return Object.keys(value).some((key) => {
+      if (key.startsWith('$') || key.includes('.')) return true;
+      return containsUnsafeMongoKey(value[key]);
+    });
   };
 
-  if (req.body && typeof req.body === 'object') req.body = sanitize(req.body);
-  if (req.params && typeof req.params === 'object') {
-    Object.assign(req.params, sanitize(req.params));
+  if (containsUnsafeMongoKey(req.body) || containsUnsafeMongoKey(req.query)) {
+    return next(new AppError('Invalid request data', 400));
   }
-
   next();
 });
 
 const limiter = rateLimit({
-  max: 100,
+  max: process.env.NODE_ENV === 'development' ? 1000 : 100,
   windowMs: 15 * 60 * 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: 'Too many requests from this IP, please try again later.'
 });
 app.use('/api', limiter);

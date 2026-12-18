@@ -60,7 +60,10 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
   const resetToken = user.createPasswordResetToken();
   await user.save({ validateBeforeSave: false });
 
-  const resetURL = `${req.protocol}://${req.get('host')}/api/v1/auth/resetPassword/${resetToken}`;
+  const frontendResetUrl = process.env.FRONTEND_RESET_URL;
+  const resetURL = frontendResetUrl
+    ? `${frontendResetUrl.replace(/\/$/, '')}/${resetToken}`
+    : `${req.protocol}://${req.get('host')}/api/v1/auth/resetPassword/${resetToken}`;
 
   try {
     await new Email(user).sendPasswordReset(resetURL);
@@ -76,6 +79,13 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
 
     return next(new AppError('There was an error sending the email. Try again later', 500));
   }
+});
+
+exports.getMe = catchAsync(async (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    data: { user: req.user }
+  });
 });
 
 exports.resetPassword = catchAsync(async (req, res, next) => {

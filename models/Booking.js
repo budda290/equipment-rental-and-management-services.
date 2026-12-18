@@ -28,7 +28,10 @@ const bookingSchema = new mongoose.Schema(
     quantity: {
       type: Number,
       required: [true, 'A booking must have a quantity'],
-      min: [1, 'Quantity must be at least 1'],
+      validate: {
+        validator: (value) => Number.isInteger(value) && value > 0,
+        message: 'Quantity must be a positive integer'
+      },
       default: 1
     },
     rentalDays: {
@@ -89,5 +92,6 @@ const bookingSchema = new mongoose.Schema(
 bookingSchema.index({ equipment: 1, status: 1, startDate: 1, endDate: 1 });
 bookingSchema.index({ customer: 1, status: 1, startDate: -1 });
 bookingSchema.index({ manager: 1, status: 1, startDate: -1 });
+bookingSchema.path('quantity').validate(Number.isInteger, 'Quantity must be a positive integer');
 
 module.exports = mongoose.model('Booking', bookingSchema);

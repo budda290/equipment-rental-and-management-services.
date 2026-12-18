@@ -70,9 +70,17 @@ const startServer = async () => {
     });
 
     process.on('SIGTERM', () => {
-      server.close(() => {
-        mongoose.connection.close().then(() => process.exit(0));
+      server.close(async () => {
+        try {
+          await mongoose.connection.close();
+        } catch (err) {
+          console.error('Error closing MongoDB connection:', err.message);
+        } finally {
+          process.exit(0);
+        }
       });
+
+      setTimeout(() => process.exit(1), 10_000).unref();
     });
   } catch (err) {
     console.error('MongoDB connection failed:', err.message);

@@ -59,8 +59,6 @@ const seedEquipment = async () => {
     throw new Error('Create a manager account or change a user role to manager before seeding');
   }
 
-  await Equipment.deleteMany({ name: /\bDemo Seed\b/i });
-
   const records = Array.from({ length: 50 }, (_, index) => {
     const baseName = equipmentNames[index % equipmentNames.length];
     const category = categories[index % categories.length];
@@ -84,8 +82,14 @@ const seedEquipment = async () => {
     };
   });
 
-  await Equipment.insertMany(records);
-  console.log(`Seeded 50 equipment records for manager ${manager.email}`);
+  for (const record of records) {
+    await Equipment.updateOne(
+      { name: record.name, manager: record.manager },
+      { $set: record },
+      { upsert: true }
+    );
+  }
+  console.log(`Seeded or updated 50 reproducible demo equipment records for manager ${manager.email}`);
 };
 
 seedEquipment()

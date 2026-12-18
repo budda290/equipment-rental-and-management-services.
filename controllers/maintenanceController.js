@@ -87,10 +87,14 @@ exports.updateMaintenance = catchAsync(async (req, res, next) => {
     if (startDate >= endDate) return next(new AppError('Maintenance start and end dates are invalid', 400));
   }
 
-  if (record.status === 'completed') {
+  const allowedStatuses = ['scheduled', 'in-progress', 'completed', 'cancelled'];
+  if (req.body.status !== undefined && !allowedStatuses.includes(req.body.status)) {
+    return next(new AppError('Invalid maintenance status', 400));
+  }
+  if (req.body.status === 'completed' && record.status !== 'completed') {
     record.completedAt = new Date();
   }
-  if (record.status === 'cancelled') {
+  if (req.body.status === 'cancelled' && record.status !== 'cancelled') {
     record.cancelledAt = new Date();
   }
 
@@ -101,8 +105,17 @@ exports.updateMaintenance = catchAsync(async (req, res, next) => {
       equipment: record.equipment._id,
       status: { $in: ['scheduled', 'in-progress'] }
     });
-    if (!activeMaintenance) {
+    const unresolvedDamage = await DamageReport.findOne({
+      equipment: record.equipment._id,
+      status: { $ne: 'resolved' },
+      severity: 'severe'
+    });
+
+    if (!activeMaintenance && !unresolvedDamage) {
       record.equipment.availabilityStatus = 'available';
+      await record.equipment.save();
+    } else if (activeMaintenance) {
+      record.equipment.availabilityStatus = 'maintenance';
       await record.equipment.save();
     }
   }
@@ -177,18 +190,35 @@ exports.updateDamageReport = catchAsync(async (req, res, next) => {
     if (req.body[field] !== undefined) report[field] = req.body[field];
   });
 
-  if (report.status === 'resolved') {
-    report.resolvedAt = new Date();
-    report.equipment.availabilityStatus = 'available';
-    await report.equipment.save();
+  const allowedStatuses = ['reported', 'investigating', 'repairing', 'resolved'];
+  if (req.body.status !== undefined && !allowedStatuses.includes(req.body.status)) {
+    return next(new AppError('Invalid damage report status', 400));
   }
 
-  if (report.severity === 'severe' && report.status !== 'resolved') {
-    report.equipment.availabilityStatus = 'unavailable';
-    await report.equipment.save();
+  if (report.status === 'resolved') {
+    report.resolvedAt = new Date();
   }
 
   await report.save();
+
+  const unresolvedDamage = await DamageReport.findOne({
+    equipment: report.equipment._id,
+    status: { $ne: 'resolved' },
+    severity: 'severe'
+  });
+  const activeMaintenance = await Maintenance.findOne({
+    equipment: report.equipment._id,
+    status: { $in: ['scheduled', 'in-progress'] }
+  });
+
+  if (unresolvedDamage) {
+    report.equipment.availabilityStatus = 'unavailable';
+  } else if (activeMaintenance) {
+    report.equipment.availabilityStatus = 'maintenance';
+  } else {
+    report.equipment.availabilityStatus = 'available';
+  }
+  await report.equipment.save();
 
   res.status(200).json({ status: 'success', data: { report } });
 });

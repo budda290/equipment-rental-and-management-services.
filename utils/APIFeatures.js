@@ -9,10 +9,19 @@ class APIFeatures {
     const excludedFields = ['page', 'sort', 'limit', 'fields'];
     excludedFields.forEach((field) => delete queryObj[field]);
 
-    let queryStr = JSON.stringify(queryObj);
-    queryStr = queryStr.replace(/\b(gte|gt|lte|lt)\b/g, (match) => `$${match}`);
+    const buildMongoFilter = (value) => {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
 
-    this.query = this.query.find(JSON.parse(queryStr));
+      return Object.keys(value).reduce((filter, key) => {
+        const mongoKey = ['gte', 'gt', 'lte', 'lt', 'ne', 'in', 'nin'].includes(key)
+          ? `$${key}`
+          : key;
+        filter[mongoKey] = buildMongoFilter(value[key]);
+        return filter;
+      }, {});
+    };
+
+    this.query = this.query.find(buildMongoFilter(queryObj));
     return this;
   }
 

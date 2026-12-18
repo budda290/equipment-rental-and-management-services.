@@ -3,28 +3,46 @@ const Equipment = require('../models/Equipment');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const Email = require('../utils/Email');
+const InventoryReservation = require('../models/InventoryReservation');
 
 const ACTIVE_STATUSES = ['pending', 'approved', 'active'];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const utcStartOfDay = (date) => {
+  const value = new Date(date);
+  value.setUTCHours(0, 0, 0, 0);
+  return value;
+};
+
 const calculateRentalDays = (startDate, endDate) => {
-  const milliseconds = endDate.setHours(0, 0, 0, 0) - startDate.setHours(0, 0, 0, 0);
-  return Math.max(Math.ceil(milliseconds / (24 * 60 * 60 * 1000)), 1);
+  const start = utcStartOfDay(startDate);
+  const end = utcStartOfDay(endDate);
+  return Math.max(Math.ceil((end.getTime() - start.getTime()) / DAY_MS), 1);
 };
 
 const findOverlappingQuantity = async (equipmentId, startDate, endDate) => {
-  const overlapping = await Booking.aggregate([
-    {
-      $match: {
-        equipment: equipmentId,
-        status: { $in: ACTIVE_STATUSES },
-        startDate: { $lt: endDate },
-        endDate: { $gt: startDate }
-      }
-    },
-    { $group: { _id: null, quantity: { $sum: '$quantity' } } }
-  ]);
+  const overlapping = await Booking.find({
+    equipment: equipmentId,
+    status: { $in: ACTIVE_STATUSES },
+    startDate: { $lt: endDate },
+    endDate: { $gt: startDate }
+  }).select('startDate endDate quantity');
 
-  return overlapping.length ? overlapping[0].quantity : 0;
+  const events = [];
+  overlapping.forEach((booking) => {
+    events.push({ date: utcStartOfDay(booking.startDate).getTime(), delta: booking.quantity });
+    events.push({ date: utcStartOfDay(booking.endDate).getTime(), delta: -booking.quantity });
+  });
+
+  events.sort((a, b) => a.date - b.date || a.delta - b.delta);
+  let current = 0;
+  let maximum = 0;
+  events.forEach((event) => {
+    current += event.delta;
+    maximum = Math.max(maximum, current);
+  });
+  return maximum;
 };
 
 exports.createBooking = catchAsync(async (req, res, next) => {
@@ -34,20 +52,25 @@ exports.createBooking = catchAsync(async (req, res, next) => {
     return next(new AppError('Please provide equipmentId, startDate, and endDate', 400));
   }
 
-  const startDate = new Date(startValue);
-  const endDate = new Date(endValue);
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    return next(new AppError('Quantity must be a positive integer', 400));
+  }
 
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+  const parsedStart = new Date(startValue);
+  const parsedEnd = new Date(endValue);
+  if (Number.isNaN(parsedStart.getTime()) || Number.isNaN(parsedEnd.getTime())) {
     return next(new AppError('Please provide valid start and end dates', 400));
   }
 
-  if (startDate >= endDate) {
+  const startDate = utcStartOfDay(parsedStart);
+  const endDate = utcStartOfDay(parsedEnd);
+
+  if (startDate.getTime() >= endDate.getTime()) {
     return next(new AppError('End date must be after start date', 400));
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (startDate < today) {
+  const today = utcStartOfDay(new Date());
+  if (startDate.getTime() < today.getTime()) {
     return next(new AppError('Start date cannot be in the past', 400));
   }
 
@@ -60,33 +83,54 @@ exports.createBooking = catchAsync(async (req, res, next) => {
     return next(new AppError('This equipment is not available for booking', 400));
   }
 
-  const bookedQuantity = await findOverlappingQuantity(equipment._id, startDate, endDate);
-  if (bookedQuantity + Number(quantity) > equipment.quantity) {
-    return next(new AppError('Not enough equipment is available for that date range', 400));
+  const reservationKey = `equipment:${equipment._id}`;
+  let reservation;
+  try {
+    reservation = await InventoryReservation.create({
+      key: reservationKey,
+      expiresAt: new Date(Date.now() + 30_000)
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return next(new AppError('Another booking request is in progress. Please retry', 409));
+    }
+    throw err;
   }
 
-  const rentalDays = calculateRentalDays(startDate, endDate);
-  const rentalAmount = rentalDays * equipment.dailyRate * quantity;
-  const totalAmount = rentalAmount + equipment.deposit * quantity;
+  try {
+    const bookedQuantity = await findOverlappingQuantity(equipment._id, startDate, endDate);
+    if (bookedQuantity + quantity > equipment.quantity) {
+      return next(new AppError('Not enough equipment is available for that date range', 400));
+    }
 
-  const booking = await Booking.create({
-    equipment: equipment._id,
-    customer: req.user._id,
-    manager: equipment.manager,
-    startDate,
-    endDate,
-    quantity,
-    rentalDays,
-    dailyRate: equipment.dailyRate,
-    deposit: equipment.deposit,
-    rentalAmount,
-    totalAmount
-  });
+    const rentalDays = calculateRentalDays(startDate, endDate);
+    const rentalAmount = rentalDays * equipment.dailyRate * quantity;
+    const totalAmount = rentalAmount + equipment.deposit * quantity;
 
-  res.status(201).json({
-    status: 'success',
-    data: { booking }
-  });
+    const booking = await Booking.create({
+      equipment: equipment._id,
+      customer: req.user._id,
+      manager: equipment.manager,
+      startDate,
+      endDate,
+      quantity,
+      rentalDays,
+      dailyRate: equipment.dailyRate,
+      deposit: equipment.deposit,
+      rentalAmount,
+      totalAmount
+    });
+
+    await InventoryReservation.deleteOne({ _id: reservation._id });
+
+    res.status(201).json({
+      status: 'success',
+      data: { booking }
+    });
+  } catch (err) {
+    await InventoryReservation.deleteOne({ _id: reservation._id });
+    throw err;
+  }
 });
 
 exports.getMyBookings = catchAsync(async (req, res) => {
@@ -168,8 +212,14 @@ exports.cancelBooking = catchAsync(async (req, res, next) => {
   if (req.user.role !== 'admin' && !isCustomer && !isManager) {
     return next(new AppError('You do not have permission to cancel this booking', 403));
   }
-  if (!['pending', 'approved'].includes(booking.status)) {
+  if (!['pending', 'approved', 'active'].includes(booking.status)) {
     return next(new AppError('This booking can no longer be cancelled', 400));
+  }
+  if (booking.status === 'active') {
+    const now = utcStartOfDay(new Date());
+    if (utcStartOfDay(booking.startDate).getTime() <= now.getTime()) {
+      return next(new AppError('Active bookings must be returned, not cancelled', 400));
+    }
   }
 
   booking.status = 'cancelled';
@@ -191,6 +241,12 @@ exports.activateBooking = catchAsync(async (req, res, next) => {
     return next(new AppError('Only approved bookings can be activated', 400));
   }
 
+  const today = utcStartOfDay(new Date());
+  const startDate = utcStartOfDay(booking.startDate);
+  if (today.getTime() < startDate.getTime()) {
+    return next(new AppError('Booking cannot be activated before its start date', 400));
+  }
+
   booking.status = 'active';
   booking.activatedAt = new Date();
   await booking.save();
@@ -209,18 +265,32 @@ exports.returnBooking = catchAsync(async (req, res, next) => {
     return next(new AppError('Only active bookings can be returned', 400));
   }
 
-  booking.status = 'returned';
-  booking.returnedAt = new Date();
+  const actualReturnDate = req.body.returnedAt
+    ? new Date(req.body.returnedAt)
+    : new Date();
 
-  const actualReturnDate = req.body.returnedAt ? new Date(req.body.returnedAt) : new Date();
-  if (!Number.isNaN(actualReturnDate.getTime())) {
-    const lateDays = Math.max(
-      Math.ceil((actualReturnDate.setHours(0, 0, 0, 0) - booking.endDate.setHours(0, 0, 0, 0)) / (24 * 60 * 60 * 1000)),
-      0
-    );
-    booking.lateDays = lateDays;
-    booking.lateFee = lateDays * booking.lateFeePerDay;
+  if (Number.isNaN(actualReturnDate.getTime())) {
+    return next(new AppError('Please provide a valid return date', 400));
   }
+
+  const returnedAt = utcStartOfDay(actualReturnDate);
+  const bookingEndDate = utcStartOfDay(booking.endDate);
+  if (returnedAt.getTime() < utcStartOfDay(booking.startDate).getTime()) {
+    return next(new AppError('Return date cannot be before the booking start date', 400));
+  }
+  if (returnedAt.getTime() > utcStartOfDay(new Date()).getTime()) {
+    return next(new AppError('Return date cannot be in the future', 400));
+  }
+
+  const lateDays = Math.max(
+    Math.ceil((returnedAt.getTime() - bookingEndDate.getTime()) / DAY_MS),
+    0
+  );
+
+  booking.status = 'returned';
+  booking.returnedAt = returnedAt;
+  booking.lateDays = lateDays;
+  booking.lateFee = lateDays * booking.lateFeePerDay;
 
   await booking.save();
 
