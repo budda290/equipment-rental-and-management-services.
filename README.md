@@ -56,6 +56,7 @@ The seed is safe to run more than once:
 
 - If `MANAGER_EMAIL` and `MANAGER_PASSWORD` are set in your local `config.env`, it creates that manager account only if the email does not exist yet. An existing account is never changed.
 - It then upserts 50 demo equipment records for the first manager.
+- It also creates 3 demo customers (`demo.sara@example.com`, `demo.omar@example.com`, `demo.mona@example.com`, password `DemoPass123` or `DEMO_PASSWORD`) and 9 bookings covering every status (pending, approved, active, overdue, returned, closed, cancelled). Existing records are never changed. Never seed a database that holds real data.
 
 Seeding is disabled in production. Put real manager credentials only in your own untracked `config.env`, never in the repository.
 
