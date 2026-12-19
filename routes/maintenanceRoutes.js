@@ -78,15 +78,18 @@ const { protect, restrictTo } = require('../middlewares/auth');
 
 const router = express.Router();
 
-router.use(protect, restrictTo('manager', 'admin'));
+// These routers share the /api/v1 mount with the review routes, so the role
+// check must be per route. A router-level router.use(restrictTo(...)) would
+// also block customers from /reviews and turn unknown URLs into 403s.
+const staff = [protect, restrictTo('manager', 'admin')];
 
-router.get('/maintenance', maintenanceController.getMaintenance);
-router.post('/maintenance', maintenanceController.createMaintenance);
-router.patch('/maintenance/:id', maintenanceController.updateMaintenance);
-router.delete('/maintenance/:id', maintenanceController.deleteMaintenance);
+router.get('/maintenance', ...staff, maintenanceController.getMaintenance);
+router.post('/maintenance', ...staff, maintenanceController.createMaintenance);
+router.patch('/maintenance/:id', ...staff, maintenanceController.updateMaintenance);
+router.delete('/maintenance/:id', ...staff, maintenanceController.deleteMaintenance);
 
-router.get('/damage-reports', maintenanceController.getDamageReports);
-router.post('/damage-reports', maintenanceController.createDamageReport);
-router.patch('/damage-reports/:id', maintenanceController.updateDamageReport);
+router.get('/damage-reports', ...staff, maintenanceController.getDamageReports);
+router.post('/damage-reports', ...staff, maintenanceController.createDamageReport);
+router.patch('/damage-reports/:id', ...staff, maintenanceController.updateDamageReport);
 
 module.exports = router;

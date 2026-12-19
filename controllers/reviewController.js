@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const Booking = require('../models/Booking');
 const Equipment = require('../models/Equipment');
@@ -6,7 +7,8 @@ const catchAsync = require('../utils/catchAsync');
 
 const updateEquipmentRating = async (equipmentId) => {
   const stats = await Review.aggregate([
-    { $match: { equipment: equipmentId } },
+    // aggregate() does not cast ids, and equipmentId arrives as a string.
+    { $match: { equipment: new mongoose.Types.ObjectId(equipmentId) } },
     {
       $group: {
         _id: '$equipment',
