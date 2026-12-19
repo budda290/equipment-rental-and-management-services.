@@ -115,11 +115,12 @@ const authLimiter = rateLimit({
   message: { status: 'error', message: 'Too many authentication requests. Please try again later.' }
 });
 
-router.use(authLimiter);
-router.post('/signup', authController.signup);
-router.post('/login', authController.login);
-router.post('/forgotPassword', authController.forgotPassword);
-router.patch('/resetPassword/:token', authController.resetPassword);
+// The strict limit is for credential endpoints only. /me is called by the
+// frontend on every page change, so it must not use up the login budget.
+router.post('/signup', authLimiter, authController.signup);
+router.post('/login', authLimiter, authController.login);
+router.post('/forgotPassword', authLimiter, authController.forgotPassword);
+router.patch('/resetPassword/:token', authLimiter, authController.resetPassword);
 router.get('/me', protect, authController.getMe);
 
 module.exports = router;

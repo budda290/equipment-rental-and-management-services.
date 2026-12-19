@@ -301,3 +301,15 @@ describe('Analytics and review ratings', () => {
     expect(updated.averageRating).toBe(4);
   });
 });
+
+describe('Auth rate limit', () => {
+  it('/auth/me is not counted against the strict login limit', async () => {
+    for (let i = 0; i < 15; i += 1) {
+      const res = await request(app).get('/api/v1/auth/me').set(auth(customer));
+      expect(res.status).toBe(200);
+    }
+    const login = await request(app).post('/api/v1/auth/login')
+      .send({ email: 'customer1@example.com', password: 'Password123' });
+    expect(login.status).toBe(200);
+  });
+});
