@@ -216,6 +216,7 @@ exports.approveBooking = catchAsync(async (req, res, next) => {
     if (customer) {
       await new Email(customer).sendBookingApproved(booking);
       emailSent = true;
+      console.log(`Approval email for booking ${booking._id} sent to ${customer.email}`);
     }
   } catch (err) {
     console.error(`Approval email for booking ${booking._id} failed:`, err.message);

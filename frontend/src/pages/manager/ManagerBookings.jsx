@@ -40,8 +40,16 @@ function ManagerBookings() {
     try {
       setMessage('');
       setError('');
-      await api.patch(`/bookings/${id}/${action}`);
-      setMessage(`Booking successfully ${action === 'return' ? 'returned' : action + 'd'}.`);
+      const response = await api.patch(`/bookings/${id}/${action}`);
+      const done = `Booking successfully ${action === 'return' ? 'returned' : action + 'd'}.`;
+      if (action === 'approve' && response.data.emailSent === false) {
+        // The approval is saved; only the notification email failed.
+        setMessage(`${done} The approval email could NOT be sent (check the server console and the mail settings).`);
+      } else if (action === 'approve') {
+        setMessage(`${done} Approval email sent to the customer.`);
+      } else {
+        setMessage(done);
+      }
       await loadBookings();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not update booking.');
