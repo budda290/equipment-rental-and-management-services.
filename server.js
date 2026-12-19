@@ -12,51 +12,25 @@ process.on('uncaughtException', (err) => {
 
 const app = require('./app');
 
-const databaseName =
-  process.env.NODE_ENV === 'production'
-    ? process.env.DATABASE_NAME_PRODUCTION
-    : process.env.DATABASE_NAME_DEVELOPMENT;
+const { getDatabaseConfig } = require('./utils/db');
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'replace-with-a-long-random-secret') {
   console.error('Missing required JWT configuration');
   process.exit(1);
 }
 
-if (!process.env.DATABASE || !process.env.DATABASE_PASSWORD || !databaseName) {
-  console.error('Missing required database configuration');
+let dbConfig;
+try {
+  dbConfig = getDatabaseConfig();
+} catch (err) {
+  console.error(err.message);
   process.exit(1);
-}
-
-const configuredDatabase = process.env.DATABASE.trim();
-if (
-  configuredDatabase.includes('<PASSWORD>') ||
-  configuredDatabase.includes('<DB_NAME>') ||
-  configuredDatabase.includes('<cluster>')
-) {
-  console.error(
-    'Incomplete database configuration: replace all placeholders in DATABASE'
-  );
-  process.exit(1);
-}
-
-let DB = configuredDatabase;
-
-if (DB.includes('<PASSWORD>')) {
-  DB = DB.replace('<PASSWORD>', encodeURIComponent(process.env.DATABASE_PASSWORD));
-}
-
-if (DB.includes('<DB_NAME>')) {
-  DB = DB.replace('<DB_NAME>', databaseName);
-}
-
-if (DB.includes('/?')) {
-  DB = DB.replace('/?', `/${databaseName}?`);
 }
 
 const startServer = async () => {
   try {
-    await mongoose.connect(DB);
-    console.log(`MongoDB connected (${process.env.NODE_ENV} database)`);
+    await mongoose.connect(dbConfig.uri, { dbName: dbConfig.dbName });
+    console.log(`MongoDB connected (${dbConfig.dbName})`);
 
     const port = process.env.PORT || 3000;
     const server = app.listen(port, () => {

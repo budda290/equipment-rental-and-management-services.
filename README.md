@@ -21,13 +21,14 @@ Set real values in `config.env`. Never commit `config.env` or credentials.
 
 Required variables:
 
-- `DATABASE`: MongoDB connection template containing `<PASSWORD>` and optionally `<DB_NAME>`
-- `DATABASE_PASSWORD`: MongoDB password
+- `DATABASE`: persistent MongoDB connection string. `<PASSWORD>` is replaced by `DATABASE_PASSWORD` and `<DB_NAME>` by the database name. A local server works too, e.g. `mongodb://127.0.0.1:27017`
+- `DATABASE_PASSWORD`: MongoDB password (only needed when `DATABASE` contains `<PASSWORD>`)
 - `DATABASE_NAME_DEVELOPMENT` / `DATABASE_NAME_PRODUCTION`: database names
 - `JWT_SECRET`: a long random secret
 - `JWT_EXPIRES_IN`: JWT lifetime, such as `90d`
 - `CLIENT_URL`: primary frontend origin; may also be a comma-separated list
-- `CORS_ORIGINS`: fallback comma-separated frontend origins
+- `CORS_ORIGINS`: extra comma-separated frontend origins (combined with `CLIENT_URL`; defaults to `http://localhost:5173` when both are empty)
+- `MANAGER_NAME` / `MANAGER_EMAIL` / `MANAGER_PASSWORD`: optional, used only by `npm run seed` to create the first manager
 - `FRONTEND_RESET_URL`: frontend password-reset route; the reset token is appended
 
 The API reads JWTs from the `Authorization: Bearer <token>` header. It does not use cookies or require `cookie-parser`.
@@ -43,21 +44,44 @@ npm start
 
 Swagger UI is available at `http://localhost:3000/api-docs`.
 
-## Demo Seed
+Data is stored in the persistent MongoDB database from `config.env`; nothing is kept in memory.
 
-Create a manager account first, assign that account the `manager` role, then run:
+## Demo Seed
 
 ```bash
 npm run seed
 ```
 
-Seeding is disabled in production and uses reproducible upserts for demo equipment.
+The seed is safe to run more than once:
+
+- If `MANAGER_EMAIL` and `MANAGER_PASSWORD` are set in your local `config.env`, it creates that manager account only if the email does not exist yet. An existing account is never changed.
+- It then upserts 50 demo equipment records for the first manager.
+
+Seeding is disabled in production. Put real manager credentials only in your own untracked `config.env`, never in the repository.
 
 ## Tests
 
 ```bash
 npm test
 ```
+
+- `tests/api.test.js`: CORS, NoSQL-operator rejection, 404, and filter building.
+- `tests/integration.test.js`: runs the API against a real MongoDB server: signup/login, role checks, ownership checks, booking validation, overbooking, price filters, and the full booking lifecycle with a failing email server.
+
+By default the integration tests start a throwaway MongoDB with `mongodb-memory-server` (downloaded on first run), so they never touch your real database. To use an existing MongoDB server instead, set `TEST_MONGODB_URI`, e.g. `TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test`. A database named `equipment_rental_integration_test` is created and dropped.
+
+## Frontend
+
+The React (Vite) frontend lives in `frontend/`.
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env   # set VITE_API_URL if the API is not on http://localhost:3000/api/v1
+npm run dev            # http://localhost:5173
+```
+
+`VITE_API_URL` is read at build time; only `VITE_*` variables reach the browser, so never put secrets there.
 
 ## API Overview
 

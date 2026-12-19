@@ -11,9 +11,18 @@ const swaggerSpec = require('./utils/swagger');
 
 const app = express();
 
+// Express 5 defaults to the "simple" query parser, which turns
+// ?dailyRate[lte]=100 into a flat key "dailyRate[lte]" so price filters
+// silently match nothing. The extended parser builds { dailyRate: { lte } }.
+app.set('query parser', 'extended');
+
 app.use(helmet());
 
-const allowedOrigins = (process.env.CLIENT_URL || process.env.CORS_ORIGINS || 'http://localhost:5173')
+const configuredOrigins = [process.env.CLIENT_URL, process.env.CORS_ORIGINS]
+  .filter(Boolean)
+  .join(',');
+
+const allowedOrigins = (configuredOrigins || 'http://localhost:5173')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -33,6 +42,14 @@ if (process.env.NODE_ENV === 'development') {
 
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+
+// Express 5 leaves req.body undefined when a request has no body (e.g. the
+// frontend's PATCH /bookings/:id/return). Default it to {} so controllers that
+// read optional fields like req.body.returnedAt do not crash with a 500.
+app.use((req, res, next) => {
+  if (req.body === undefined) req.body = {};
+  next();
+});
 
 app.use((req, res, next) => {
   const containsUnsafeMongoKey = (value) => {
