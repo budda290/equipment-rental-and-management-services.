@@ -107,12 +107,18 @@ const { protect } = require('../middlewares/auth');
 
 const router = express.Router();
 
+// Brute-force protection for credential endpoints.
+// - Only FAILED attempts count (skipSuccessfulRequests), so normal logins never
+//   use up the budget.
+// - Production: 10 failed attempts per 15 minutes per IP.
+// - Development and tests: effectively unlimited, so testing is never blocked.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: process.env.NODE_ENV === 'production' ? 10 : 10000,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { status: 'error', message: 'Too many authentication requests. Please try again later.' }
+  message: { status: 'error', message: 'Too many failed authentication attempts. Please try again in 15 minutes.' }
 });
 
 // The strict limit is for credential endpoints only. /me is called by the

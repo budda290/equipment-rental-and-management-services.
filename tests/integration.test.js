@@ -313,3 +313,16 @@ describe('Auth rate limit', () => {
     expect(login.status).toBe(200);
   });
 });
+
+describe('Auth rate limit in development', () => {
+  it('many logins, failed or not, are never blocked outside production', async () => {
+    for (let i = 0; i < 25; i += 1) {
+      const bad = await request(app).post('/api/v1/auth/login')
+        .send({ email: 'customer1@example.com', password: 'WrongPassword' });
+      expect(bad.status).toBe(401);
+      const good = await request(app).post('/api/v1/auth/login')
+        .send({ email: 'customer1@example.com', password: 'Password123' });
+      expect(good.status).toBe(200);
+    }
+  });
+});
