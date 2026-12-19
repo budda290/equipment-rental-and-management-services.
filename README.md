@@ -33,7 +33,7 @@ Required variables:
 
 The API reads JWTs from the `Authorization: Bearer <token>` header. It does not use cookies or require `cookie-parser`.
 
-Email variables are optional for development only when email features are not exercised.
+Email variables are optional for development only when email features are not exercised. Development uses the `MAILTRAP_*` settings and production the `BREVO_*` settings. If the username is left empty, the API sends without logging in, which suits a local mail catcher such as Mailpit.
 
 ## Run
 
@@ -66,6 +66,7 @@ npm test
 ```
 
 - `tests/api.test.js`: CORS, NoSQL-operator rejection, 404, and filter building.
+- `tests/email.test.js`: sends real emails to a local test SMTP server and checks the booking-approved email, the password-reset link (used end to end), and rental alerts.
 - `tests/integration.test.js`: runs the API against a real MongoDB server: signup/login, role checks, ownership checks, booking validation, overbooking, price filters, and the full booking lifecycle with a failing email server.
 
 By default the integration tests start a throwaway MongoDB with `mongodb-memory-server` (downloaded on first run), so they never touch your real database. To use an existing MongoDB server instead, set `TEST_MONGODB_URI`, e.g. `TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test`. A database named `equipment_rental_integration_test` is created and dropped.
@@ -82,6 +83,10 @@ npm run dev            # http://localhost:5173
 ```
 
 `VITE_API_URL` is read at build time; only `VITE_*` variables reach the browser, so never put secrets there.
+
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs `npm test` for the backend and `npm run lint` + `npm run build` for the frontend on every pull request and push to `main`.
 
 ## API Overview
 

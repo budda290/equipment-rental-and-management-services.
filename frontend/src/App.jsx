@@ -1,5 +1,7 @@
 
-import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import api from './services/api';
 
 import Home from './pages/Home';
 import Login from './pages/auth/Login';
@@ -11,6 +13,32 @@ import MyBookings from './pages/customer/MyBookings';
 
 function Navbar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+
+  // Re-check who is logged in on every page change (e.g. right after login).
+  // The backend still enforces roles; this only hides links that would fail.
+  useEffect(() => {
+    if (!localStorage.getItem('token')) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUser(null);
+      return;
+    }
+    api.get('/auth/me')
+      .then((response) => setUser(response.data.data.user))
+      .catch(() => {
+        localStorage.removeItem('token');
+        setUser(null);
+      });
+  }, [location.pathname]);
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setUser(null);
+    navigate('/login');
+  };
+
+  const isManager = user && ['manager', 'admin'].includes(user.role);
 
   const hideNavbar = ['/login', '/register'].includes(location.pathname);
 
@@ -39,15 +67,26 @@ function Navbar() {
           <div className="navbar-nav ms-auto align-items-lg-center gap-lg-2">
             <Link className="nav-link" to="/">Home</Link>
             <Link className="nav-link" to="/equipment">Equipment</Link>
-            <Link className="nav-link" to="/my-bookings">My Bookings</Link>
-            <Link className="nav-link" to="/manager">Manager Dashboard</Link>
-            <Link className="nav-link" to="/manager/bookings">Manage Bookings</Link>
-            <Link className="btn btn-outline-light btn-sm ms-lg-2" to="/login">
-              Login
-            </Link>
-            <Link className="btn btn-primary btn-sm" to="/register">
-              Register
-            </Link>
+            {user && <Link className="nav-link" to="/my-bookings">My Bookings</Link>}
+            {isManager && <Link className="nav-link" to="/manager">Manager Dashboard</Link>}
+            {isManager && <Link className="nav-link" to="/manager/bookings">Manage Bookings</Link>}
+            {user ? (
+              <>
+                <span className="navbar-text text-light small ms-lg-2">{user.name}</span>
+                <button type="button" className="btn btn-outline-light btn-sm" onClick={logout}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link className="btn btn-outline-light btn-sm ms-lg-2" to="/login">
+                  Login
+                </Link>
+                <Link className="btn btn-primary btn-sm" to="/register">
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

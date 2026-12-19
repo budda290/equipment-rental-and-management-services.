@@ -38,6 +38,7 @@
     "jest": "^30.5.2",
     "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.14",
+    "smtp-server": "^3.22.1",
     "supertest": "^7.3.2"
   }
 }

@@ -10,10 +10,10 @@ exports.sendRentalAlerts = catchAsync(async (req, res) => {
     : { manager: req.user._id };
 
   const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  now.setUTCHours(0, 0, 0, 0);
 
   const dueSoon = new Date(now);
-  dueSoon.setDate(dueSoon.getDate() + 1);
+  dueSoon.setUTCDate(dueSoon.getUTCDate() + 1);
 
   const dueBookings = await Booking.find({
     ...scope,
