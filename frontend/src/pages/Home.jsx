@@ -1,4 +1,5 @@
 
+import { Link } from 'react-router-dom';
 import '../App.css';
 
 const categories = [
@@ -7,18 +8,21 @@ const categories = [
     title: 'Construction Equipment',
     description: 'Reliable machinery for construction and building projects.',
     icon: '🏗️',
+    category: 'construction',
   },
   {
     number: '02',
     title: 'Power Equipment',
     description: 'Tools and equipment to keep your operations running.',
     icon: '⚡',
+    category: 'power-tools',
   },
   {
     number: '03',
     title: 'Industrial Equipment',
     description: 'Professional equipment for demanding work environments.',
     icon: '⚙️',
+    category: '', // no single matching category: show all equipment
   },
 ];
 
@@ -202,9 +206,12 @@ function Categories() {
                 <div>
                   <h3>{category.title}</h3>
                   <p>{category.description}</p>
-                  <a href="#equipment" className="category-link">
+                  <Link
+                    to={category.category ? `/equipment?category=${category.category}` : '/equipment'}
+                    className="category-link"
+                  >
                     Explore category <span aria-hidden="true">↗</span>
-                  </a>
+                  </Link>
                 </div>
               </article>
             </div>

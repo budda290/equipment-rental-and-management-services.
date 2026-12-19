@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 
 function Equipment() {
@@ -11,7 +12,9 @@ function Equipment() {
 
   // Search and filter states
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
+  // /equipment?category=construction pre-selects that category (used by the Home page cards).
+  const [searchParams] = useSearchParams();
+  const [category, setCategory] = useState(searchParams.get('category') || 'all');
   const [availability, setAvailability] = useState('all');
   const [sort, setSort] = useState('default');
 
