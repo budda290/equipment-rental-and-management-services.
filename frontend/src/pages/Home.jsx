@@ -258,7 +258,7 @@ function HowItWorks() {
   );
 }
 
-function About() {
+function About({ loggedIn }) {
   return (
     <section id="about" className="about-section">
       <div className="container">
@@ -276,9 +276,15 @@ function About() {
             </p>
           </div>
 
-          <a href="/register" className="btn btn-industrial btn-lg">
-            Get started <span aria-hidden="true">↗</span>
-          </a>
+          {loggedIn ? (
+            <Link to="/equipment" className="btn btn-industrial btn-lg">
+              Browse equipment <span aria-hidden="true">↗</span>
+            </Link>
+          ) : (
+            <a href="/register" className="btn btn-industrial btn-lg">
+              Get started <span aria-hidden="true">↗</span>
+            </a>
+          )}
         </div>
       </div>
     </section>
@@ -312,15 +318,15 @@ function Footer() {
   );
 }
 
-function Home() {
+function Home({ loggedIn = false }) {
   return (
     <>
-      <Navbar />
+      {!loggedIn && <Navbar />}
       <main>
         <Hero />
         <Categories />
         <HowItWorks />
-        <About />
+        <About loggedIn={loggedIn} />
       </main>
       <Footer />
     </>

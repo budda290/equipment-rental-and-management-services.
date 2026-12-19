@@ -11,38 +11,12 @@ import ManagerDashboard from './pages/manager/ManagerDashboard';
 import ManagerBookings from './pages/manager/ManagerBookings';
 import MyBookings from './pages/customer/MyBookings';
 
-function Navbar() {
+function Navbar({ user, logout }) {
   const location = useLocation();
-  const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-
-  // Re-check who is logged in on every page change (e.g. right after login).
-  // The backend still enforces roles; this only hides links that would fail.
-  useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setUser(null);
-      return;
-    }
-    api.get('/auth/me')
-      .then((response) => setUser(response.data.data.user))
-      .catch(() => {
-        localStorage.removeItem('token');
-        setUser(null);
-      });
-  }, [location.pathname]);
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    setUser(null);
-    navigate('/login');
-  };
 
   const isManager = user && ['manager', 'admin'].includes(user.role);
 
-  const hideNavbar = ['/login', '/register'].includes(location.pathname);
-
-  if (hideNavbar) return null;
+  if (['/login', '/register'].includes(location.pathname)) return null;
 
   return (
     <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
@@ -94,13 +68,49 @@ function Navbar() {
   );
 }
 
-function App() {
+function AppShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [hasToken, setHasToken] = useState(Boolean(localStorage.getItem('token')));
+
+  // Re-check who is logged in on every page change (e.g. right after login).
+  // The backend still enforces roles; this only hides links that would fail.
+  useEffect(() => {
+    const hasStoredToken = Boolean(localStorage.getItem('token'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHasToken(hasStoredToken);
+    if (!hasStoredToken) {
+      setUser(null);
+      return;
+    }
+    api.get('/auth/me')
+      .then((response) => setUser(response.data.data.user))
+      .catch(() => {
+        localStorage.removeItem('token');
+        setHasToken(false);
+        setUser(null);
+      });
+  }, [location.pathname]);
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setHasToken(false);
+    setUser(null);
+    navigate('/login');
+  };
+
+  // The Home page has its own marketing header. Show it to visitors who are
+  // not logged in; once logged in, the app navbar is the only header.
+  const loggedIn = Boolean(user) || hasToken;
+  const showAppNavbar = location.pathname !== '/' || loggedIn;
+
   return (
-    <BrowserRouter>
-      <Navbar />
+    <>
+      {showAppNavbar && <Navbar user={user} logout={logout} />}
 
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home loggedIn={loggedIn} />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/equipment" element={<Equipment />} />
@@ -108,6 +118,14 @@ function App() {
         <Route path="/manager/bookings" element={<ManagerBookings />} />
         <Route path="/my-bookings" element={<MyBookings />} />
       </Routes>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
     </BrowserRouter>
   );
 }
