@@ -67,7 +67,7 @@ app.use((req, res, next) => {
 });
 
 const limiter = rateLimit({
-  max: process.env.NODE_ENV === 'development' ? 1000 : 100,
+  max: process.env.NODE_ENV === 'production' ? 100 : 1000,
   windowMs: 15 * 60 * 1000,
   standardHeaders: true,
   legacyHeaders: false,
