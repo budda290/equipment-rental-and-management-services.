@@ -259,3 +259,45 @@ describe('Booking lifecycle with a failing email server', () => {
     expect(mine.body.data.bookings.some((b) => b._id === id && b.status === 'closed')).toBe(true);
   });
 });
+
+describe('Analytics and review ratings', () => {
+  it('shows a manager their own rentals in most-rented and utilization', async () => {
+    const today = todayUTC();
+    await Booking.create({
+      equipment: equipment._id, customer: customer._id, manager: manager._id,
+      startDate: new Date(today.getTime() - 5 * 86_400_000), endDate: new Date(today.getTime() - 3 * 86_400_000),
+      quantity: 1, rentalDays: 2, dailyRate: 50, deposit: 100, rentalAmount: 100, totalAmount: 200,
+      status: 'closed', returnedAt: new Date(today.getTime() - 3 * 86_400_000)
+    });
+
+    const path = '/api/v1/analytics';
+    const mostOk = await request(app).get(`${path}/most-rented`).set(auth(manager));
+    expect(mostOk.status).toBe(200);
+    expect(mostOk.body.data.equipment.some((e) => e.name === 'Test Concrete Mixer')).toBe(true);
+
+    const util = await request(app).get(`${path}/utilization`).set(auth(manager));
+    expect(util.status).toBe(200);
+    expect(util.body.data.equipment.length).toBeGreaterThan(0);
+
+    // Another manager has no equipment of their own, so sees none of it.
+    const other = await request(app).get(`${path}/utilization`).set(auth(otherManager));
+    expect(other.body.data.equipment).toHaveLength(0);
+  });
+
+  it('unknown URLs are 404 for customers, not 403', async () => {
+    const res = await request(app).get('/api/v1/no-such-route').set(auth(customer));
+    expect(res.status).toBe(404);
+  });
+
+  it('updates the equipment rating after a review is posted', async () => {
+    const closed = await Booking.findOne({ customer: customer._id, status: 'closed' });
+    const res = await request(app).post('/api/v1/reviews').set(auth(customer)).send({
+      equipmentId: equipment._id.toString(), bookingId: closed._id.toString(),
+      rating: 4, comment: 'Solid machine, worked well.'
+    });
+    expect(res.status).toBe(201);
+    const updated = await Equipment.findById(equipment._id);
+    expect(updated.ratingsQuantity).toBe(1);
+    expect(updated.averageRating).toBe(4);
+  });
+});

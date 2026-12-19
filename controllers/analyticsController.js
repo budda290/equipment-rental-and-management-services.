@@ -71,7 +71,7 @@ exports.mostRentedEquipment = catchAsync(async (req, res) => {
     { $limit: limit },
     {
       $lookup: {
-        from: 'equipments',
+        from: Equipment.collection.name,
         localField: '_id',
         foreignField: '_id',
         as: 'equipment'
@@ -109,7 +109,9 @@ exports.utilizationRate = catchAsync(async (req, res) => {
     });
   }
 
-  const equipmentFilter = await getScope(req);
+  // getScope() filters bookings by their `equipment` field; Equipment itself
+  // is filtered by its `manager` field, so it needs its own filter.
+  const equipmentFilter = req.user.role === 'admin' ? {} : { manager: req.user._id };
   const equipment = await Equipment.find({
     ...equipmentFilter,
     active: true
