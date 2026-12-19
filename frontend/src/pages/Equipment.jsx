@@ -24,19 +24,31 @@ function Equipment() {
       .finally(() => setLoading(false));
   }, []);
 
+  // The result banner is at the top of the page, so bring it into view;
+  // otherwise clicking "Book Equipment" lower down looks like nothing happened.
+  const showTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
   const handleBooking = async (item) => {
     setMessage('');
     setError('');
+
+    if (!localStorage.getItem('token')) {
+      setError('Please log in or register before booking equipment.');
+      showTop();
+      return;
+    }
 
     const bookingDates = dates[item._id];
 
     if (!bookingDates?.startDate || !bookingDates?.endDate) {
       setError('Please select both rental dates.');
+      showTop();
       return;
     }
 
     if (bookingDates.endDate <= bookingDates.startDate) {
       setError('End date must be after start date.');
+      showTop();
       return;
     }
 
@@ -52,6 +64,7 @@ function Equipment() {
     } catch (err) {
       setError(err.response?.data?.message || 'Booking failed.');
     }
+    showTop();
   };
 
   // Apply search, filters, and sorting
