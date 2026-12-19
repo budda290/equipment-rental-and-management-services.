@@ -114,14 +114,14 @@ function ManagerDashboard() {
           <form onSubmit={handleSubmit}>
             <div className="row g-3">
               <div className="col-md-6">
-                <label className="form-label">Equipment name</label>
-                <input className="form-control" name="name" value={form.name}
+                <label className="form-label" htmlFor="equipment-name">Equipment name</label>
+                <input id="equipment-name" className="form-control" name="name" value={form.name}
                   onChange={handleChange} required maxLength={100} />
               </div>
 
               <div className="col-md-6">
-                <label className="form-label">Category</label>
-                <select className="form-select" name="category"
+                <label className="form-label" htmlFor="equipment-category">Category</label>
+                <select id="equipment-category" className="form-select" name="category"
                   value={form.category} onChange={handleChange}>
                   {['construction', 'power-tools', 'gardening', 'events',
                     'vehicles', 'audio-visual', 'other'].map((category) => (
@@ -131,36 +131,36 @@ function ManagerDashboard() {
               </div>
 
               <div className="col-12">
-                <label className="form-label">Description</label>
-                <textarea className="form-control" name="description"
+                <label className="form-label" htmlFor="equipment-description">Description</label>
+                <textarea id="equipment-description" className="form-control" name="description"
                   value={form.description} onChange={handleChange}
                   required maxLength={2000} rows={3} />
               </div>
 
               <div className="col-md-4">
-                <label className="form-label">Daily rate (EGP)</label>
-                <input type="number" min="0" className="form-control"
+                <label className="form-label" htmlFor="equipment-dailyRate">Daily rate (EGP)</label>
+                <input id="equipment-dailyRate" type="number" min="0" className="form-control"
                   name="dailyRate" value={form.dailyRate}
                   onChange={handleChange} required />
               </div>
 
               <div className="col-md-4">
-                <label className="form-label">Deposit (EGP)</label>
-                <input type="number" min="0" className="form-control"
+                <label className="form-label" htmlFor="equipment-deposit">Deposit (EGP)</label>
+                <input id="equipment-deposit" type="number" min="0" className="form-control"
                   name="deposit" value={form.deposit}
                   onChange={handleChange} required />
               </div>
 
               <div className="col-md-4">
-                <label className="form-label">Quantity</label>
-                <input type="number" min="1" className="form-control"
+                <label className="form-label" htmlFor="equipment-quantity">Quantity</label>
+                <input id="equipment-quantity" type="number" min="1" className="form-control"
                   name="quantity" value={form.quantity}
                   onChange={handleChange} required />
               </div>
 
               <div className="col-md-6">
-                <label className="form-label">Availability</label>
-                <select className="form-select" name="availabilityStatus"
+                <label className="form-label" htmlFor="equipment-availabilityStatus">Availability</label>
+                <select id="equipment-availabilityStatus" className="form-select" name="availabilityStatus"
                   value={form.availabilityStatus} onChange={handleChange}>
                   <option value="available">Available</option>
                   <option value="maintenance">Maintenance</option>
