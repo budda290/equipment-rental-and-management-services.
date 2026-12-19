@@ -19,7 +19,7 @@
 
 .equip-brand span,
 .footer-brand span {
-  color: #ed8b38;
+  color: #b45309;
 }
 
 .equip-brand small {
@@ -27,7 +27,7 @@
   margin-top: 6px;
   font-size: 0.55rem;
   letter-spacing: 2px;
-  color: #77808b;
+  color: #5f6b7a;
 }
 
 .equip-navbar .nav-link {
@@ -38,7 +38,7 @@
 
 .equip-navbar .nav-link:hover,
 .equip-navbar .nav-link.active {
-  color: #ed8b38;
+  color: #b45309;
 }
 
 .btn-login {
@@ -103,7 +103,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #ed9a4c;
+  color: #b45309;
   font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 2px;
@@ -262,7 +262,7 @@
 }
 
 .section-number {
-  color: #818b98;
+  color: #5f6b7a;
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -277,7 +277,7 @@
 }
 
 .section-title span {
-  color: #ed8b38;
+  color: #b45309;
 }
 
 .section-intro {
@@ -310,7 +310,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  color: #8a94a2;
+  color: #5f6b7a;
   font-size: 0.75rem;
   font-weight: 800;
 }
@@ -333,7 +333,7 @@
 
 .category-card p {
   min-height: 50px;
-  color: #778292;
+  color: #5f6b7a;
   font-size: 0.9rem;
   line-height: 1.65;
 }
@@ -351,7 +351,7 @@
 }
 
 .category-link:hover {
-  color: #ed8b38;
+  color: #b45309;
 }
 
 /* HOW IT WORKS */
@@ -368,6 +368,11 @@
 
 .light-topline .section-number {
   color: #aeb7c4;
+}
+
+/* Kicker on the dark section keeps the light orange (dark orange is unreadable there) */
+.light-topline .section-kicker {
+  color: #ed9a4c;
 }
 
 .light-title {
@@ -441,13 +446,13 @@
 }
 
 .about-panel h2 span {
-  color: #ed8b38;
+  color: #b45309;
 }
 
 .about-panel p {
   max-width: 570px;
   margin: 20px 0 0;
-  color: #687588;
+  color: #5f6b7a;
   line-height: 1.8;
 }
 
