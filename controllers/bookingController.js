@@ -3,6 +3,7 @@ const Equipment = require('../models/Equipment');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const Email = require('../utils/Email');
+const User = require('../models/User');
 const InventoryReservation = require('../models/InventoryReservation');
 
 const ACTIVE_STATUSES = ['pending', 'approved', 'active'];
@@ -84,17 +85,28 @@ exports.createBooking = catchAsync(async (req, res, next) => {
   }
 
   const reservationKey = `equipment:${equipment._id}`;
-  let reservation;
-  try {
-    reservation = await InventoryReservation.create({
+  const acquireReservation = () =>
+    InventoryReservation.create({
       key: reservationKey,
       expiresAt: new Date(Date.now() + 30_000)
     });
+
+  let reservation;
+  try {
+    reservation = await acquireReservation();
   } catch (err) {
-    if (err.code === 11000) {
-      return next(new AppError('Another booking request is in progress. Please retry', 409));
+    if (err.code !== 11000) throw err;
+    // MongoDB's TTL monitor only runs about once a minute, so clear a lock
+    // that has already expired (e.g. left by a crashed request) and retry once.
+    await InventoryReservation.deleteOne({ key: reservationKey, expiresAt: { $lte: new Date() } });
+    try {
+      reservation = await acquireReservation();
+    } catch (retryErr) {
+      if (retryErr.code === 11000) {
+        return next(new AppError('Another booking request is in progress. Please retry', 409));
+      }
+      throw retryErr;
     }
-    throw err;
   }
 
   try {
@@ -121,15 +133,14 @@ exports.createBooking = catchAsync(async (req, res, next) => {
       totalAmount
     });
 
-    await InventoryReservation.deleteOne({ _id: reservation._id });
-
     res.status(201).json({
       status: 'success',
       data: { booking }
     });
-  } catch (err) {
+  } finally {
+    // Always release the lock, including when the request is rejected
+    // (e.g. not enough stock); otherwise the equipment stays locked.
     await InventoryReservation.deleteOne({ _id: reservation._id });
-    throw err;
   }
 });
 
@@ -197,10 +208,20 @@ exports.approveBooking = catchAsync(async (req, res, next) => {
   booking.approvedAt = new Date();
   await booking.save();
 
-  const customer = await require('../models/User').findById(booking.customer);
-  if (customer) await new Email(customer).sendBookingApproved(booking);
+  // The approval is already saved. An email problem must not turn this into an
+  // error response, otherwise the client would think the approval failed.
+  let emailSent = false;
+  try {
+    const customer = await User.findById(booking.customer);
+    if (customer) {
+      await new Email(customer).sendBookingApproved(booking);
+      emailSent = true;
+    }
+  } catch (err) {
+    console.error(`Approval email for booking ${booking._id} failed:`, err.message);
+  }
 
-  res.status(200).json({ status: 'success', data: { booking } });
+  res.status(200).json({ status: 'success', emailSent, data: { booking } });
 });
 
 exports.cancelBooking = catchAsync(async (req, res, next) => {

@@ -7,24 +7,16 @@ class Email {
   }
 
   newTransport() {
-    if (process.env.NODE_ENV === 'production') {
-      return nodemailer.createTransport({
-        host: process.env.BREVO_HOST,
-        port: Number(process.env.BREVO_PORT),
-        auth: {
-          user: process.env.BREVO_USERNAME,
-          pass: process.env.BREVO_PASSWORD
-        }
-      });
-    }
+    const prefix = process.env.NODE_ENV === 'production' ? 'BREVO' : 'MAILTRAP';
+    const user = process.env[`${prefix}_USERNAME`];
+    const pass = process.env[`${prefix}_PASSWORD`];
 
     return nodemailer.createTransport({
-      host: process.env.MAILTRAP_HOST,
-      port: Number(process.env.MAILTRAP_PORT),
-      auth: {
-        user: process.env.MAILTRAP_USERNAME,
-        pass: process.env.MAILTRAP_PASSWORD
-      }
+      host: process.env[`${prefix}_HOST`],
+      port: Number(process.env[`${prefix}_PORT`]),
+      // Only log in when a username is configured, so a local SMTP server
+      // without authentication (e.g. Mailpit/MailHog) also works.
+      ...(user ? { auth: { user, pass } } : {})
     });
   }
 

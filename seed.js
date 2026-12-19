@@ -7,10 +7,7 @@ dotenv.config({ path: path.join(__dirname, 'config.env') });
 const User = require('./models/User');
 const Equipment = require('./models/Equipment');
 
-const databaseName =
-  process.env.NODE_ENV === 'production'
-    ? process.env.DATABASE_NAME_PRODUCTION
-    : process.env.DATABASE_NAME_DEVELOPMENT;
+const { getDatabaseConfig } = require('./utils/db');
 
 const categories = [
   'construction',
@@ -35,28 +32,47 @@ const equipmentNames = [
   'LED Lighting Kit'
 ];
 
+// Idempotent manager bootstrap: creates the manager from config.env only if
+// that email does not exist yet. Running the seed again never duplicates it
+// and never overwrites an existing password. Credentials live only in the
+// untracked config.env, never in the repository.
+const ensureManager = async () => {
+  const { MANAGER_NAME, MANAGER_EMAIL, MANAGER_PASSWORD } = process.env;
+  if (!MANAGER_EMAIL || !MANAGER_PASSWORD) {
+    console.log('MANAGER_EMAIL / MANAGER_PASSWORD not set: skipping manager bootstrap');
+    return;
+  }
+
+  const existing = await User.findOne({ email: MANAGER_EMAIL.toLowerCase().trim() });
+  if (existing) {
+    console.log(`Manager bootstrap: ${existing.email} already exists (role: ${existing.role}), left unchanged`);
+    return;
+  }
+
+  await User.create({
+    name: MANAGER_NAME || 'Equipment Manager',
+    email: MANAGER_EMAIL,
+    password: MANAGER_PASSWORD,
+    role: 'manager'
+  });
+  console.log(`Manager bootstrap: created ${MANAGER_EMAIL.toLowerCase().trim()}`);
+};
+
 const seedEquipment = async () => {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Seeding is disabled in production');
   }
 
-  if (!process.env.DATABASE || !process.env.DATABASE_PASSWORD || !databaseName) {
-    throw new Error('Missing required database configuration');
-  }
+  const { uri, dbName } = getDatabaseConfig();
+  await mongoose.connect(uri, { dbName });
 
-  let DB = process.env.DATABASE
-    .replace('<PASSWORD>', encodeURIComponent(process.env.DATABASE_PASSWORD))
-    .replace('<DB_NAME>', databaseName);
-
-  if (DB.includes('/?')) {
-    DB = DB.replace('/?', `/${databaseName}?`);
-  }
-
-  await mongoose.connect(DB);
+  await ensureManager();
 
   const manager = await User.findOne({ role: 'manager' });
   if (!manager) {
-    throw new Error('Create a manager account or change a user role to manager before seeding');
+    throw new Error(
+      'No manager account found. Set MANAGER_NAME, MANAGER_EMAIL and MANAGER_PASSWORD in config.env, or change a user role to manager, then run the seed again'
+    );
   }
 
   const records = Array.from({ length: 50 }, (_, index) => {
